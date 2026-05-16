@@ -3,18 +3,7 @@ interface Command {
 	description: string;
 }
 
-const COMMANDS: Command[] = [
-	{ name: "/ingest",   description: "Ingest all notes" },
-	{ name: "/run",      description: "Full pipeline" },
-	{ name: "/compile",  description: "Compile articles" },
-	{ name: "/review",   description: "Review drafts" },
-	{ name: "/approve",  description: "Approve all drafts" },
-	{ name: "/query",    description: "Query the wiki" },
-	{ name: "/status",   description: "Pipeline status" },
-	{ name: "/init",     description: "Init vault" },
-	{ name: "/maintain", description: "Health check" },
-	{ name: "/watch",    description: "Start file watcher" },
-];
+const COMMANDS: Command[] = [];
 
 export class CommandMenu {
 	private el: HTMLElement;

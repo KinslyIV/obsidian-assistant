@@ -23,11 +23,11 @@ from langgraph.prebuilt import ToolNode, tools_condition
 from langgraph.types import interrupt
 from pydantic import BaseModel, Field, SecretStr
 
-from obsidian_llm_wiki.config import Config
-from obsidian_llm_wiki.models import SilentEvent, StreamEvent, ThinkingEvent, TokenEvent
-from obsidian_llm_wiki.pipeline.python_repl import python_repl
-from obsidian_llm_wiki.pipeline.subagent.interface import ask_researcher
-from obsidian_llm_wiki.vault import atomic_write
+from obsidian_assistant.config import Config
+from obsidian_assistant.models import SilentEvent, StreamEvent, ThinkingEvent, TokenEvent
+from obsidian_assistant.pipeline.python_repl import python_repl
+from obsidian_assistant.pipeline.subagent.interface import ask_researcher
+from obsidian_assistant.vault import atomic_write
 
 from ..models import Message, ToolCall
 
@@ -336,7 +336,7 @@ def write_note(
     Only raw/ and wiki/ (excluding wiki/.drafts/, wiki/sources/, wiki/queries/) are writable.
     Parent directories are created automatically.
     """
-    from obsidian_llm_wiki.vault import atomic_write
+    from obsidian_assistant.vault import atomic_write
 
     log.debug("tool[write_note]: called path=%r content_len=%d", path, len(content))
     tool_call = ToolCall(

@@ -19,13 +19,12 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 from pydantic import TypeAdapter
 
-from obsidian_llm_wiki.config import Config
-from obsidian_llm_wiki.global_config import load_global_config
-from obsidian_llm_wiki.models import (
+from obsidian_assistant.config import Config
+from obsidian_assistant.global_config import load_global_config
+from obsidian_assistant.models import (
     AssistantMessage,
     CanceledEvent,
     ChatContext,
-    CommandRequest,
     CommandStartResponse,
     CommandStatusResponse,
     CreateSessionResponse,
@@ -40,9 +39,9 @@ from obsidian_llm_wiki.models import (
     ToolResultEvent,
     UserMessage,
 )
-from obsidian_llm_wiki.pipeline.chat import StreamCallback, build_graph
+from obsidian_assistant.pipeline.chat import StreamCallback, build_graph
 
-from . import command_runner, session_store, watcher_manager
+from . import session_store
 
 log = logging.getLogger(__name__)
 
@@ -57,27 +56,22 @@ async def lifespan(app: FastAPI):
         force=True,
     )
 
-    from obsidian_llm_wiki.cli import _load_config
-    from obsidian_llm_wiki.client_factory import build_client
-    from obsidian_llm_wiki.state import StateDB
+    from obsidian_assistant.config_loader import load_config
+    from obsidian_assistant.client_factory import build_client
 
     vault_str = os.environ.get("OLW_VAULT")
-    config: Config = _load_config(vault_str)
+    config: Config = load_config(vault_str)
     client = build_client(config)
-    db = StateDB(config.state_db_path)
 
     (config.vault / "chat").mkdir(parents=True, exist_ok=True)
 
     app.state.config = config
     app.state.original_config = config
     app.state.client = client
-    app.state.db = db
     app.state.graph = await build_graph(config.state_db_path)
     app.state.api_key_override = None
 
     yield
-
-    db.close()
 
 
 app = FastAPI(lifespan=lifespan)
@@ -105,7 +99,7 @@ async def health():
 async def set_model(
     body: ModelRequest, request: Request, authorization: str | None = Header(default=None)
 ):
-    from obsidian_llm_wiki.client_factory import build_client
+    from obsidian_assistant.client_factory import build_client
 
     if body.model == "default":
         request.app.state.config = request.app.state.original_config
@@ -149,7 +143,7 @@ async def list_models(
     if authorization and authorization.lower().startswith("bearer "):
         api_key = authorization[7:]
 
-    from obsidian_llm_wiki.client_factory import build_client
+    from obsidian_assistant.client_factory import build_client
 
     if api_url:
         patched_provider = config.effective_provider.model_copy(
@@ -211,55 +205,16 @@ async def get_history(session_id: str, request: Request):
 
 
 @app.post("/command", response_model=CommandStartResponse)
-async def start_command(body: CommandRequest, request: Request):
-    config = request.app.state.config
-    client = request.app.state.client
-    db = request.app.state.db
-
-    paths_info = f" paths={body.paths}" if body.paths else ""
-    log.info("command requested: %s%s", body.name, paths_info)
-
-    try:
-        command_id = await command_runner.run_command(
-            body.name, config, client, db, paths=body.paths
-        )
-    except ValueError as e:
-        log.warning("command rejected: %s — %s", body.name, e)
-        return JSONResponse(status_code=400, content={"error": str(e)})
-    except RuntimeError as e:
-        existing_id = str(e)
-        if body.name == "watch":
-            log.warning("command rejected: watch already running")
-            return JSONResponse(
-                status_code=409,
-                content={"error": "Watch is already running.", "command_id": "watch"},
-            )
-        log.warning("command rejected: %s — command %s already running", body.name, existing_id)
-        return JSONResponse(
-            status_code=409,
-            content={
-                "error": "A command is already running.",
-                "command_id": existing_id,
-            },
-        )
-
-    log.info("command started: %s id=%s", body.name, command_id)
-    return CommandStartResponse(command_id=command_id)
+async def start_command():
+    return JSONResponse(
+        status_code=501,
+        content={"error": "Pipeline commands are not available in this build."},
+    )
 
 
 @app.get("/command/{command_id}/status", response_model=CommandStatusResponse)
-async def command_status(command_id: str):
-    if command_id == "watch":
-        status = "running" if watcher_manager.is_watch_running() else "completed"
-        log.debug("command status: watch → %s", status)
-        return CommandStatusResponse(status=status)
-
-    status = command_runner.get_status(command_id)
-    if status is None:
-        log.warning("command status: unknown id=%s", command_id)
-        raise HTTPException(status_code=404, detail="Not found")
-    log.debug("command status: id=%s → %s", command_id, status)
-    return CommandStatusResponse(status=status)
+async def command_status():
+    raise HTTPException(status_code=501, detail="Not implemented")
 
 
 # ── /chat ─────────────────────────────────────────────────────────────────────

@@ -9,7 +9,7 @@ from langchain_core.runnables.config import var_child_runnable_config
 from langchain_core.tools import InjectedToolArg, tool
 from langgraph.config import get_stream_writer
 
-from obsidian_llm_wiki.models import SilentEvent
+from obsidian_assistant.models import SilentEvent
 
 log = logging.getLogger(__name__)
 
@@ -22,7 +22,7 @@ async def call_subagent(
 ) -> str:
     """Invoke the web-researcher subagent and return the final AI message content."""
     # Lazy import to avoid triggering graph compilation at module load time
-    from obsidian_llm_wiki.pipeline.subagent.graph import subagent
+    from obsidian_assistant.pipeline.subagent.graph import subagent
 
     config: dict = {
         "configurable": {
@@ -69,7 +69,7 @@ async def ask_researcher(
     stream_writer = get_stream_writer()
     stream_writer(SilentEvent(message="Searching the web...").model_dump())
 
-    from obsidian_llm_wiki.config import Config
+    from obsidian_assistant.config import Config
 
     olw_config: Config = config["configurable"]["olw_config"]
     api_key: str | None = config["configurable"].get("api_key_override")

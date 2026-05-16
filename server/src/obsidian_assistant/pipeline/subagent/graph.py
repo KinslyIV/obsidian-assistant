@@ -9,7 +9,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import START, StateGraph, add_messages
 from langgraph.prebuilt import ToolNode, tools_condition
 
-from obsidian_llm_wiki.pipeline.subagent.tools import tools
+from obsidian_assistant.pipeline.subagent.tools import tools
 
 log = logging.getLogger(__name__)
 
@@ -33,8 +33,8 @@ Guidelines:
 
 async def agent_node(state: SubagentState, config: RunnableConfig) -> dict:
     # Lazy import to avoid circular dependency (chat.py ← subagent ← chat.py)
-    from obsidian_llm_wiki.config import Config
-    from obsidian_llm_wiki.pipeline.chat import _build_llm
+    from obsidian_assistant.config import Config
+    from obsidian_assistant.pipeline.chat import _build_llm
 
     olw_config: Config = config["configurable"]["olw_config"]
     api_key: str | None = config["configurable"].get("api_key_override")

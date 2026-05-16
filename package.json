@@ -1,7 +1,7 @@
 {
-	"name": "obsidian-sample-plugin",
+	"name": "obsidian-assistant",
 	"version": "1.0.0",
-	"description": "This is a sample plugin for Obsidian (https://obsidian.md)",
+	"description": "AI chat assistant sidecar plugin for Obsidian",
 	"main": "main.js",
 	"type": "module",
 	"scripts": {

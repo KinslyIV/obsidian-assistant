@@ -8,7 +8,7 @@ from pathlib import Path
 
 import frontmatter
 
-from obsidian_llm_wiki.models import (
+from obsidian_assistant.models import (
     AssistantMessage,
     ChatContext,
     CommandMessage,
