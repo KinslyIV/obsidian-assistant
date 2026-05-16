@@ -1,0 +1,41 @@
+[project]
+name = "obsidian-assistant"
+version = "1.0.0"
+description = "AI chat server for the Obsidian Assistant plugin"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Immata Boby" }]
+
+dependencies = [
+    "pydantic>=2.0",
+    "python-frontmatter>=1.1",
+    "httpx>=0.27",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "langgraph>=1.1.10",
+    "langchain-ollama>=0.3",
+    "langchain-openai>=0.3",
+    "langgraph-checkpoint-sqlite>=3.0.3",
+    "aiosqlite>=0.22.1",
+    "langchain-openrouter>=0.2.3",
+    "langchain-google-genai>=4.2.2",
+    "restrictedpython>=7.0",
+    "markdownify>=0.11",
+    "ddgs>=9.14.3",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/obsidian_assistant"]
+
+[tool.uv]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]

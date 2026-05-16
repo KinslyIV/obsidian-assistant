@@ -1,0 +1,349 @@
+"""
+All Pydantic models used across the pipeline.
+
+LLM-facing models (AnalysisResult, CompilePlan, ArticlePlan, SingleArticle) use
+small, flat schemas — no nested lists of objects — so a 4B local model can
+reliably produce valid JSON for them.
+"""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, Field, TypeAdapter, field_serializer, field_validator
+
+from .sanitize import sanitize_tags
+
+log = logging.getLogger(__name__)
+
+# ── LLM Output Models (keep schemas small and flat) ──────────────────────────
+
+
+class Concept(BaseModel):
+    """A concept extracted from a raw note, with optional surface-form aliases."""
+
+    name: str = Field(description="Canonical concept name")
+    aliases: list[str] = Field(
+        default_factory=list,
+        description=(
+            "3-5 short surface forms a writer uses in running text "
+            "(abbreviations, short names, translations). Empty list if none."
+        ),
+    )
+
+
+class AnalysisResult(BaseModel):
+    """Returned by fast model when analyzing a raw note."""
+
+    summary: str = Field(description="2-3 sentence plain-English summary")
+    concepts: list[Concept] = Field(description="Main topics/concepts found (max 8)")
+    suggested_topics: list[str] = Field(
+        description="Titles of wiki articles this note should feed into (max 5)"
+    )
+    quality: Literal["high", "medium", "low"] = Field(
+        description="Source quality: high=well-structured, medium=usable, low=noise"
+    )
+    language: str | None = Field(
+        default=None,
+        description="ISO 639-1 language code of the note (e.g. 'en', 'fr', 'de'). Null if uncertain.",  # noqa: E501
+    )
+
+    @field_validator("concepts", mode="before")
+    @classmethod
+    def coerce_concepts(cls, v: Any) -> list[Any]:
+        if not isinstance(v, list):
+            return v
+        n_coerced = sum(1 for item in v if isinstance(item, str))
+        if n_coerced:
+            log.debug("coerced %d/%d bare-string concepts to Concept objects", n_coerced, len(v))
+        return [{"name": item, "aliases": []} if isinstance(item, str) else item for item in v]
+
+
+class ArticlePlan(BaseModel):
+    """Single entry in a CompilePlan — no content, just the roadmap."""
+
+    title: str = Field(description="Article title")
+    action: Literal["create", "update"] = Field(description="create new or update existing")
+    path: str = Field(description="Relative path inside wiki/, e.g. 'physics/quantum.md'")
+    reasoning: str = Field(description="One sentence: why this article")
+    source_paths: list[str] = Field(description="Raw note paths that feed this article")
+
+
+class CompilePlan(BaseModel):
+    """Returned by fast model: what articles to create/update (no content yet)."""
+
+    articles: list[ArticlePlan]
+    mocs_to_update: list[str] = Field(
+        default=[],
+        description="MOC filenames (e.g. 'MOC-Physics.md') that need updating",
+    )
+
+
+class SingleArticle(BaseModel):
+    """Returned by heavy model: full content for ONE article.
+
+    Kept deliberately small (3 fields) for small-model reliability.
+    Code derives: wikilinks (extract_wikilinks), confidence (source count + quality).
+    """
+
+    title: str
+    content: str = Field(
+        description="Full markdown body with [[wikilinks]] inline (no frontmatter)"
+    )
+    tags: list[str] = Field(
+        description=(
+            "Topic tags, lowercase hyphen-separated, max 6 "
+            "(e.g. machine-learning, quantum-computing)"
+        )
+    )
+
+    @field_validator("tags", mode="before")
+    @classmethod
+    def clean_tags(cls, v: Any) -> list[str]:
+        if v is None:
+            return []
+        if isinstance(v, str):
+            v = [v]
+        if not isinstance(v, list):
+            raise ValueError(f"tags must be a list, got {type(v).__name__}")
+        return sanitize_tags([str(item) for item in v if item is not None])
+
+
+class PageSelection(BaseModel):
+    """Returned by fast model: which wiki pages to load for answering a query."""
+
+    pages: list[str] = Field(description="Exact page titles from the wiki index (max 5)")
+
+
+class QueryAnswer(BaseModel):
+    """Returned by heavy model: answer to a user query grounded in wiki content."""
+
+    answer: str = Field(description="Markdown answer with [[wikilinks]] referencing concepts")
+
+
+# ── Lint Models ───────────────────────────────────────────────────────────────
+
+
+class LintIssue(BaseModel):
+    path: str
+    issue_type: Literal[
+        "orphan",
+        "broken_link",
+        "missing_frontmatter",
+        "stale",
+        "low_confidence",
+        "invalid_tag",
+        "inline_tag",
+    ]
+    description: str
+    suggestion: str
+    auto_fixable: bool = False
+
+
+class LintResult(BaseModel):
+    issues: list[LintIssue]
+    health_score: float = Field(ge=0, le=100)
+    summary: str
+
+
+# ── Internal State Models (not sent to LLM) ───────────────────────────────────
+
+
+class RawNoteRecord(BaseModel):
+    path: str
+    content_hash: str
+    status: Literal["new", "ingested", "compiled", "failed"] = "new"
+    summary: str | None = None
+    quality: str | None = None
+    language: str | None = None
+    ingested_at: datetime | None = None
+    compiled_at: datetime | None = None
+    error: str | None = None
+
+
+class WikiArticleRecord(BaseModel):
+    path: str
+    title: str
+    sources: list[str]  # raw note paths
+    content_hash: str
+    created_at: datetime = Field(default_factory=datetime.now)
+    updated_at: datetime = Field(default_factory=datetime.now)
+    is_draft: bool = True
+    approved_at: datetime | None = None
+    approval_notes: str | None = None
+
+
+class ChatContext(BaseModel):
+    current_file: str | None = None
+    attached_files: list[str] = []
+    attached_folders: list[str] = []
+
+
+class ChatRequest(BaseModel):
+    message: str
+    session_id: str
+    context: ChatContext = ChatContext()
+
+
+class CommandRequest(BaseModel):
+    name: str
+    paths: list[str] = []
+
+
+class SessionSummary(BaseModel):
+    session_id: str
+    topic: str
+    created_at: int  # Unix timestamp
+    updated_at: int  # Unix timestamp
+    message_count: int
+
+
+class BaseMessage(BaseModel):
+    id: str
+    content: str
+    timestamp: int  # Unix timestamp
+
+
+class UserMessage(BaseMessage):
+    role: Literal["user"] = "user"
+    context: ChatContext | None = None
+
+
+class AssistantMessage(BaseMessage):
+    role: Literal["assistant"] = "assistant"
+    context: ChatContext | None = None
+    thinking: str | None = None
+    partial: bool = False
+
+
+class CommandMessage(BaseMessage):
+    role: Literal["command"] = "command"
+    command: str
+    command_id: str
+    command_status: Literal["running", "completed", "failed"]
+    command_log: str | None = None
+
+
+class ToolMessage(BaseMessage):
+    """A resolved tool-call entry. `content` holds the effective content written to disk.
+    `result` holds the tool execution result string; excluded from API serialization."""
+
+    role: Literal["tool"] = "tool"
+    tool_action: Literal["write_note", "edit_note", "python_repl"]
+    tool_path: str
+    tool_status: Literal["approved", "rejected", "modified"]
+    tool_final_content: str | None = None
+    tool_reason: str | None = None
+    result: str | None = None
+
+    @field_serializer("result")
+    def _serialize_result(self, v: str | None) -> str | None:
+        if self.tool_action in ("write_note", "edit_note"):
+            return None
+        return v
+
+
+Message = Annotated[
+    UserMessage | AssistantMessage | CommandMessage | ToolMessage,
+    Field(discriminator="role"),
+]
+
+_message_adapter: TypeAdapter[Message] = TypeAdapter(Message)
+
+
+class CreateSessionResponse(BaseModel):
+    session_id: str
+
+
+class CommandStartResponse(BaseModel):
+    command_id: str
+
+
+class CommandStatusResponse(BaseModel):
+    status: Literal["running", "completed", "failed"]
+
+
+class ModelRequest(BaseModel):
+    model: str
+    url: str | None = None
+
+    @field_validator("url", mode="after")
+    @classmethod
+    def url_required_for_non_default(cls, v: str | None, info: Any) -> str | None:
+        if info.data.get("model", "default") != "default" and not v:
+            raise ValueError("url is required when model is not 'default'")
+        return v
+
+
+# ── WebSocket Stream Events ───────────────────────────────────────────────────
+
+
+class TokenEvent(BaseModel):
+    type: Literal["token"] = "token"
+    content: str
+
+
+class ThinkingEvent(BaseModel):
+    type: Literal["thinking"] = "thinking"
+    content: str
+
+
+class DoneEvent(BaseModel):
+    type: Literal["done"] = "done"
+    session_id: str | None = None
+
+
+class ErrorEvent(BaseModel):
+    type: Literal["error"] = "error"
+    message: str
+
+class SilentEvent(BaseModel):
+    type: Literal["tool"] = "tool"
+    message: str
+
+
+class CanceledEvent(BaseModel):
+    type: Literal["canceled"] = "canceled"
+    session_id: str | None = None
+
+
+# ── Tool Calls ────────────────────────────────────────────────────────────────
+
+
+class ToolCall(BaseModel):
+    """A tool invocation that requires user approval. Used both as the live
+    interrupt payload (status="pending") and as the resolved record echoed back
+    by the client (status approved/rejected/modified)."""
+
+    id: str
+    action: Literal["write_note", "edit_note", "python_repl"]
+    prompt: str
+    path: str
+    content: str  # original content as proposed by the LLM
+    status: Literal["pending", "approved", "rejected", "modified"] = "pending"
+    final_content: str | None = None  # set when the user modifies the content
+    reason: str | None = None  # optional, set when rejected
+
+
+class ToolCallEvent(BaseModel):
+    """WS envelope for tool calls. Sent server→client with status="pending" and
+    echoed client→server with the resolved status."""
+
+    type: Literal["tool_call"] = "tool_call"
+    tool_call: ToolCall
+
+
+class ToolResultEvent(BaseModel):
+    """Sent server→client after a tool call resolves and the graph produces a result."""
+
+    type: Literal["tool_result"] = "tool_result"
+    message: ToolMessage
+
+
+StreamEvent = Annotated[
+    TokenEvent | ThinkingEvent | DoneEvent | ErrorEvent | ToolCallEvent | ToolResultEvent |
+    SilentEvent | CanceledEvent,
+    Field(discriminator="type"),
+]

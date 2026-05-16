@@ -1,0 +1,25 @@
+# Node / TypeScript
+node_modules/
+main.js
+*.map
+data.json
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+dist/
+.uv/
+*.db
+*.db-shm
+*.db-wal
+
+# IDEs
+.vscode/
+.idea/
+*.iml
+
+# Obsidian
+.obsidian/
