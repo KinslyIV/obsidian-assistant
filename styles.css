@@ -1,5 +1,19 @@
 /* ── Design tokens ────────────────────────────────────────────────────────── */
 
+/* Remove Obsidian view borders/padding for this view */
+.workspace-leaf:has(.workspace-leaf-content[data-type="sidecar-chat"]),
+.workspace-leaf-content[data-type="sidecar-chat"] {
+	border: none;
+	box-shadow: none;
+	outline: none;
+}
+
+.workspace-leaf-content[data-type="sidecar-chat"] .view-content {
+	padding: 8px;
+	border: none;
+	box-shadow: none;
+}
+
 .sidecar-panel {
 	--sc-radius-s: 4px;
 	--sc-radius-m: 6px;

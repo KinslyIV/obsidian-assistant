@@ -169,7 +169,6 @@ export class SettingsTab extends PluginSettingTab {
 			for (const m of checked) current.add(m);
 			this.plugin.settings.enabledModels = Array.from(current);
 			await this.plugin.saveSettings();
-			this.plugin.notifyModelListChanged();
 
 			// Re-render saved models section
 			const savedSection = this.containerEl.querySelector(".sidecar-settings-saved") as HTMLElement | null;
@@ -212,7 +211,6 @@ export class SettingsTab extends PluginSettingTab {
 				}
 
 				await this.plugin.saveSettings();
-				this.plugin.notifyModelListChanged();
 				this.renderSavedModels(container);
 			});
 		}

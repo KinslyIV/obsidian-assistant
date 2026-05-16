@@ -17,12 +17,17 @@
 		"strictBindCallApply": true,
 		"allowSyntheticDefaultImports": true,
 		"useUnknownInCatchVariables": true,
+		"jsx": "react-jsx",
+		"types": [
+			"node"
+		],
 		"lib": [
 			"DOM",
 			"ES2018"
 		]
 	},
 	"include": [
-		"src/**/*.ts"
+		"src/**/*.ts",
+		"src/**/*.tsx"
 	]
 }
