@@ -155,7 +155,9 @@ class StreamCallback(AsyncCallbackHandler):
     - State-machine buffer: for Ollama models that inline <thought>/<think> tags in the token stream
     """
 
-    def __init__(self, ) -> None:
+    def __init__(
+        self,
+    ) -> None:
         super().__init__()
         self._queue: asyncio.Queue[StreamEvent | None] = asyncio.Queue()
         self._buf = ""
@@ -199,13 +201,15 @@ class StreamCallback(AsyncCallbackHandler):
                 #     token[0].keys() if isinstance(token[0], dict) else token[0],
                 # )
                 inline_thinking = "".join(
-                    p["text"] for p in token
+                    p["text"]
+                    for p in token
                     if isinstance(p, dict) and p.get("type") == "thinking" and "text" in p
                 )
                 if inline_thinking:
                     await self._queue.put(ThinkingEvent(content=inline_thinking))
                 token = "".join(
-                    p["text"] for p in token
+                    p["text"]
+                    for p in token
                     if isinstance(p, dict) and p.get("type") != "thinking" and "text" in p
                 )
             self._buf += token
@@ -398,9 +402,9 @@ def write_note(
 
 
 def normalize(text: str) -> str:
-    lines = [line.rstrip() for line in text.split('\n')]
+    lines = [line.rstrip() for line in text.split("\n")]
 
-    return '\n'.join(lines)
+    return "\n".join(lines)
 
 
 def find_and_replace_lines(content: str, old_text: str, new_text: str):
@@ -414,22 +418,22 @@ def find_and_replace_lines(content: str, old_text: str, new_text: str):
         raise ValueError(f"Normalised old_text ({norm_old}) not found in file")
 
     if norm_content.count(norm_old) > 1:
-        raise ValueError(f"Ambiguos match for normalised old text: {norm_old}") 
+        raise ValueError(f"Ambiguos match for normalised old text: {norm_old}")
 
     # 3. locate the original lines
     try:
         idx = norm_content.index(norm_old)
     except ValueError as e:
         raise ValueError(f"Old text: {norm_old} not found in {norm_content}") from e
-    line_start = norm_content[:idx].count('\n')
-    line_end = line_start + norm_old.count('\n')
-    
-    old_content = content.split('\n')
-    new_lines = norm_new.split('\n')
-    old_lines = norm_old.split('\n')
+    line_start = norm_content[:idx].count("\n")
+    line_end = line_start + norm_old.count("\n")
+
+    old_content = content.split("\n")
+    new_lines = norm_new.split("\n")
+    old_lines = norm_old.split("\n")
 
     new_content = old_content[:line_start]
-    for i, line in enumerate(old_content[line_start:line_end + 1]):
+    for i, line in enumerate(old_content[line_start : line_end + 1]):
         if i < len(new_lines):
             new_line = line.replace(old_lines[i], new_lines[i])
             new_content.append(new_line)
@@ -438,19 +442,20 @@ def find_and_replace_lines(content: str, old_text: str, new_text: str):
         lo = len(old_lines)
         new_content.extend(new_lines[lo:])
 
-    new_content.extend(old_content[line_end+1:])
+    new_content.extend(old_content[line_end + 1 :])
 
     return new_content, line_start, line_end
 
 
-
 def generate_diff(original: str, modified: str, filename: str) -> str:
-    return "".join(difflib.unified_diff(
-        original.splitlines(keepends=True),
-        modified.splitlines(keepends=True),
-        fromfile=f"a/{filename}",
-        tofile=f"b/{filename}",
-    ))
+    return "".join(
+        difflib.unified_diff(
+            original.splitlines(keepends=True),
+            modified.splitlines(keepends=True),
+            fromfile=f"a/{filename}",
+            tofile=f"b/{filename}",
+        )
+    )
 
 
 @tool
@@ -459,10 +464,10 @@ def edit_note(
     edits: Annotated[list[Edit], "A list of the edits to make to the file."],
     config: Annotated[RunnableConfig, InjectedToolArg],
 ):
-    """For each Edit the match of 'edit.old_text' in a file and replaces it with 'edit.new_text' 
+    """For each Edit the match of 'edit.old_text' in a file and replaces it with 'edit.new_text'
     In case there are more than one match in the file the edit fails. Example use:
-    In the text : 'the ball is a good ball' to replace the first ball with ballon: 
-    edit.old_text = 'the ball', edit.new_text = 'the ballon'. 
+    In the text : 'the ball is a good ball' to replace the first ball with ballon:
+    edit.old_text = 'the ball', edit.new_text = 'the ballon'.
     If one edit cannot be applied the whole tool call fails"""
 
     @dataclass(frozen=True)
@@ -471,7 +476,6 @@ def edit_note(
         end_line: int
         new_text: str
         old_text: str
-
 
     olw_config: Config = config["configurable"]["olw_config"]
 
@@ -483,12 +487,14 @@ def edit_note(
     current = content
 
     errors: list[tuple[Edit, ValueError]] = []
-    
+
     edits_applied = []
 
     for edit in edits:
         try:
-            new_content, line_start, line_end = find_and_replace_lines(current, edit.old_text, edit.new_text)
+            new_content, line_start, line_end = find_and_replace_lines(
+                current, edit.old_text, edit.new_text
+            )
             edits_applied.append(LineEdit(line_start, line_end, edit.new_text, edit.old_text))
 
             current = "\n".join(new_content)
@@ -497,9 +503,10 @@ def edit_note(
             errors.append((edit, e))
 
     if errors:
-        errors_str_list = [f"Edit: {edit.model_dump()} Failed. Reason: {error}" 
-                                        for edit, error in errors]
-        errors_str = '\n'.join(errors_str_list)
+        errors_str_list = [
+            f"Edit: {edit.model_dump()} Failed. Reason: {error}" for edit, error in errors
+        ]
+        errors_str = "\n".join(errors_str_list)
         return f"Edits failed: {errors_str}"
 
     # diff_view = generate_html_diff(content, current, path)
@@ -511,7 +518,7 @@ def edit_note(
         prompt=f"Do you approve editing this file: {path} ?",
         path=path,
         content=content,
-        final_content=current
+        final_content=current,
     )
 
     feedback = interrupt(tool_call.model_dump())
@@ -530,7 +537,7 @@ def edit_note(
             return "Error: modified status requires final_content"
 
         log.debug("tool[edit_note]: user modified content path=%r new_len=%d", path, len(modified))
-        
+
         current = modified
 
     elif status != "approved":
@@ -539,10 +546,10 @@ def edit_note(
 
     atomic_write(_resolve(path, olw_config), current)
 
-    return f"Edited note: {path}: {'User modified edit new diffs' 
-            if status == 'modified' else 'diffs:'} {generate_diff(content, current, path)}"
+    return f"Edited note: {path}: {
+        'User modified edit new diffs' if status == 'modified' else 'diffs:'
+    } {generate_diff(content, current, path)}"
 
-    
 
 @tool
 def read_file(
@@ -564,12 +571,8 @@ def read_file(
     """
     log.debug("tool[read_file]: called path=%r start=%s end=%s", path, start_line, end_line)
     olw_config: Config = config["configurable"]["olw_config"]
-
     stream_writer = get_stream_writer()
-
-    event = SilentEvent(message="Reading...")
-
-    stream_writer(event.model_dump())
+    stream_writer(SilentEvent(message="Reading...").model_dump())
 
     resolved = _resolve(path, olw_config)
     if not resolved.exists():
@@ -623,12 +626,10 @@ def grep(
 
     stream_writer(event.model_dump())
 
-
     try:
         compiled = re.compile(pattern)
     except re.error as e:
         return f"Error: invalid regex: {e}"
-
 
     root = _resolve(path, olw_config) if path else olw_config.vault
 
@@ -674,8 +675,7 @@ def messages_to_lc(messages: list[Message]) -> list[BaseMessage]:
             result.append(AIMessage(content=msg.content))
         elif msg.role == "tool" and msg.result is not None:
             summary = (
-                f"[Tool {msg.tool_action} on {msg.tool_path} — {msg.tool_status}]"
-                f" {msg.result}"
+                f"[Tool {msg.tool_action} on {msg.tool_path} — {msg.tool_status}] {msg.result}"
             )
             result.append(HumanMessage(content=summary))
     return result
@@ -735,8 +735,6 @@ async def get_context(state: AgentState, config: RunnableConfig) -> dict:
         list((state.get("context") or {}).keys()),
     )
     olw_config: Config = config["configurable"]["olw_config"]  # type: ignore[index]
-
-
 
     curr_file: dict[str, str] = {"info": "No File Provided"}
     context: dict[str, str | list] = {}
@@ -895,7 +893,9 @@ async def generate(state: AgentState, config: RunnableConfig) -> dict:
 
     if state["current_file"] and "content" in state["current_file"]:
         cf = state["current_file"]
-        system_parts.append(f"Current file Outline/Headings: ({cf.get('path', '')}):\n{cf['content']}")
+        system_parts.append(
+            f"Current file Outline/Headings: ({cf.get('path', '')}):\n{cf['content']}"
+        )
 
     if state["context"]:
         summary_lines = [

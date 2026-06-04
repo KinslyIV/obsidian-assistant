@@ -56,8 +56,8 @@ async def lifespan(app: FastAPI):
         force=True,
     )
 
-    from obsidian_assistant.config_loader import load_config
     from obsidian_assistant.client_factory import build_client
+    from obsidian_assistant.config_loader import load_config
 
     vault_str = os.environ.get("OLW_VAULT")
     config: Config = load_config(vault_str)
