@@ -2,7 +2,7 @@
 name = "obsidian-assistant"
 version = "1.0.0"
 description = "AI chat server for the Obsidian Assistant plugin"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [{ name = "Immata Boby" }]
 
@@ -22,6 +22,7 @@ dependencies = [
     "restrictedpython>=7.0",
     "markdownify>=0.11",
     "ddgs>=9.14.3",
+    "docling>=2.0",
 ]
 
 [project.scripts]
@@ -37,7 +38,7 @@ packages = ["src/obsidian_assistant"]
 [tool.uv]
 
 [tool.ruff]
-target-version = "py311"
+target-version = "py312"
 line-length = 100
 
 [tool.ruff.lint]

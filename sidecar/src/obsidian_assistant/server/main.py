@@ -277,20 +277,14 @@ async def _run_turn(
                         for msg in node_data["generate"].get("messages", []):
                             if isinstance(msg, LCAIMessage) and msg.content:
                                 ai_messages.append(msg)
-                                log.debug(
-                                    "ws[%s] AI message queued lg_id=%s", conv_id, msg.id
-                                )
+                                log.debug("ws[%s] AI message queued lg_id=%s", conv_id, msg.id)
 
                     # ── Capture tool result from tools node (after approval) ──
                     # Only save the message whose name matches the approved tool; this
                     # prevents silent-tool results (read_file, grep, navigate_raw) from
                     # being stored, even if they run in the same turn after the approved
                     # tool completes.
-                    if (
-                        "tools" in node_data
-                        and approved_tc is not None
-                        and conv_file is not None
-                    ):
+                    if "tools" in node_data and approved_tc is not None and conv_file is not None:
                         for msg in node_data["tools"].get("messages", []):
                             if isinstance(msg, LCToolMessage) and msg.name == approved_tc.action:
                                 result_str = (
@@ -345,9 +339,7 @@ async def _run_turn(
                     partial=True,
                 )
                 session_store.append_message(conv_file, partial_msg)
-                log.info(
-                    "ws[%s] partial AI message saved (len=%d)", conv_id, len(partial_content)
-                )
+                log.info("ws[%s] partial AI message saved (len=%d)", conv_id, len(partial_content))
             await websocket.send_json(
                 CanceledEvent(session_id=conv_id).model_dump(exclude_none=True)
             )
@@ -418,7 +410,6 @@ async def chat(websocket: WebSocket, conversation_id: str):
     await websocket.accept()
     log.info("ws[%s] connected", conversation_id)
 
-
     websocket_queue = asyncio.Queue()
     stop_event: asyncio.Event | None = None
 
@@ -460,7 +451,6 @@ async def chat(websocket: WebSocket, conversation_id: str):
             }
 
             try:
-
                 if event["type"] == "message":
                     message = UserMessage.model_validate_json(event["data"])
                     log.info("ws[%s] user message: %.80r", conversation_id, message.content)
@@ -479,7 +469,12 @@ async def chat(websocket: WebSocket, conversation_id: str):
                         stop_event = asyncio.Event()
 
                     interrupts, canceled = await _run_turn(
-                        graph, graph_input, graph_config, websocket, conversation_id, stop_event,
+                        graph,
+                        graph_input,
+                        graph_config,
+                        websocket,
+                        conversation_id,
+                        stop_event,
                         conv_file=conv_file,
                     )
 
@@ -503,9 +498,14 @@ async def chat(websocket: WebSocket, conversation_id: str):
                     # ToolMessage and ToolResultEvent are saved/sent inside _run_turn
                     # from the tools-node update, using the LangGraph message ID.
                     interrupts, canceled = await _run_turn(
-                        graph, Command(resume=tc.model_dump()), graph_config, websocket,
-                        conversation_id, stop_event,
-                        conv_file=conv_file, approved_tc=tc,
+                        graph,
+                        Command(resume=tc.model_dump()),
+                        graph_config,
+                        websocket,
+                        conversation_id,
+                        stop_event,
+                        conv_file=conv_file,
+                        approved_tc=tc,
                     )
 
                 elif event["type"] == "retry":
@@ -516,7 +516,12 @@ async def chat(websocket: WebSocket, conversation_id: str):
                         stop_event = asyncio.Event()
 
                     interrupts, canceled = await _run_turn(
-                        graph, {}, graph_config, websocket, conversation_id, stop_event,
+                        graph,
+                        {},
+                        graph_config,
+                        websocket,
+                        conversation_id,
+                        stop_event,
                         conv_file=conv_file,
                     )
 
